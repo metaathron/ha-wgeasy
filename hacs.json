@@ -2,5 +2,7 @@
   "name": "WG Easy",
   "content_in_root": false,
   "render_readme": true,
+  "zip_release": true,
+  "filename": "wg_easy.zip",
   "homeassistant": "2025.1.0"
 }

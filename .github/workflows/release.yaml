@@ -1,0 +1,43 @@
+name: Release
+
+# Attaches wg_easy.zip to a published GitHub release.
+# Required by hacs.json ("zip_release": true, "filename": "wg_easy.zip").
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to (re)build the zip for, e.g. v1.2.0
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  zip:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Tag must match manifest version
+        run: |
+          python - <<'PY'
+          import json, os, sys
+          version = json.load(open("custom_components/wg_easy/manifest.json"))["version"]
+          tag = os.environ["TAG"].lstrip("v")
+          if version != tag:
+              sys.exit(f"manifest version {version} != release tag {tag}")
+          PY
+      - name: Build zip
+        run: python scripts/build_zip.py wg_easy.zip
+      - name: Upload asset
+        run: gh release upload "$TAG" wg_easy.zip --clobber

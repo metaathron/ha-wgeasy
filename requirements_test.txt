@@ -1,0 +1,14 @@
+# Pin = Home Assistant version the tests run against (Dependabot keeps it current).
+# Do not install together with pytest-homeassistant-custom-component.
+# Requires Python >= 3.14.2.
+pytest-homeassistant==2026.12.3
+# Bluetooth stack pinned to the versions HA 2026.12.3 uses
+# (homeassistant/package_constraints.txt); unpinned, pip picks incompatible ones.
+habluetooth==7.2.1
+bleak==3.0.2
+bleak-retry-connector==4.7.1
+bluetooth-adapters==2.4.0
+bluetooth-auto-recovery==1.6.4
+bluetooth-data-tools==1.29.24
+dbus-fast==5.2.0
+ruff==0.15.0
