@@ -8,15 +8,11 @@ testpaths = ["tests"]
 
 [tool.ruff]
 target-version = "py313"
-line-length = 100
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B"]
+select = ["B", "E", "F", "I", "SIM", "UP", "W"]
 ignore = ["E501"]
 
 [tool.ruff.lint.isort]
+force-sort-within-sections = true
 known-first-party = ["custom_components"]
-
-[tool.ruff.lint.per-file-ignores]
-# Shared by all ha-* repositories, which sort imports differently.
-"tests/test_release.py" = ["I001"]

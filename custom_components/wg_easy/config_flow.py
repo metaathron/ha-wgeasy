@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import logging
 
-import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.const import CONF_PASSWORD, CONF_TOKEN, CONF_URL
 from homeassistant.core import callback
@@ -12,6 +11,7 @@ from homeassistant.helpers.selector import (
     TextSelectorConfig,
     TextSelectorType,
 )
+import voluptuous as vol
 
 from .api import (
     WGEasyApiError,
@@ -53,7 +53,9 @@ class WGEasyConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self._token: str | None = None
         self._password: str | None = None
 
-    async def _async_probe(self, url: str, verify_ssl: bool) -> tuple[str | None, dict[str, str]]:
+    async def _async_probe(
+        self, url: str, verify_ssl: bool
+    ) -> tuple[str | None, dict[str, str]]:
         """Unauthenticated reachability + version probe (no credentials yet).
 
         Distinguishes "couldn't reach it at all" from "reached it, but it
@@ -166,7 +168,9 @@ class WGEasyConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 self._requested_version = requested_version
                 self._verify_ssl = verify_ssl
                 self._effective_version = (
-                    detected if requested_version == API_VERSION_AUTO else requested_version
+                    detected
+                    if requested_version == API_VERSION_AUTO
+                    else requested_version
                 )
                 return await self.async_step_credentials()
 
@@ -194,7 +198,9 @@ class WGEasyConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 self._requested_version = requested_version
                 self._verify_ssl = verify_ssl
                 self._effective_version = (
-                    detected if requested_version == API_VERSION_AUTO else requested_version
+                    detected
+                    if requested_version == API_VERSION_AUTO
+                    else requested_version
                 )
                 return await self.async_step_reconfigure_credentials()
 

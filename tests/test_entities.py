@@ -5,9 +5,9 @@ from __future__ import annotations
 import json
 from unittest.mock import patch
 
-import pytest
 from homeassistant.const import CONF_TOKEN, CONF_URL
 from homeassistant.core import HomeAssistant
+import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.wg_easy.config_flow import WGEasyConfigFlow

@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import aiohttp
-import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestServer
+import pytest
 
 from custom_components.wg_easy.api import (
     WGEasyApiError,
@@ -171,7 +171,9 @@ async def test_v15_client_auth_and_data():
             with pytest.raises(WGEasyAuthError):
                 await client.async_fetch_raw()
             with pytest.raises(WGEasyApiError):
-                await WGEasyV15Client(session, str(server.make_url("/")), None).async_fetch_raw()
+                await WGEasyV15Client(
+                    session, str(server.make_url("/")), None
+                ).async_fetch_raw()
     finally:
         await server.close()
 
@@ -194,7 +196,9 @@ async def test_v14_client_login_and_data():
             with pytest.raises(WGEasyAuthError):
                 await bad.async_fetch_raw()
             with pytest.raises(WGEasyApiError):
-                await WGEasyV14Client(session, str(server.make_url("/")), None).async_fetch_raw()
+                await WGEasyV14Client(
+                    session, str(server.make_url("/")), None
+                ).async_fetch_raw()
     finally:
         await server.close()
 

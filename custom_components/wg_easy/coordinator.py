@@ -1,8 +1,8 @@
 from __future__ import annotations
 
+from datetime import datetime, timedelta
 import json
 import logging
-from datetime import datetime, timedelta
 from typing import Any
 
 from homeassistant.exceptions import HomeAssistantError
@@ -101,7 +101,10 @@ class WGEasyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         except WGEasyApiError as err:
             raise UpdateFailed(str(err)) from err
 
-        if raw_body == self._last_raw_response and self._last_normalized_data is not None:
+        if (
+            raw_body == self._last_raw_response
+            and self._last_normalized_data is not None
+        ):
             # The server returned byte-for-byte the same payload as last poll.
             # Skip the JSON decode + per-peer normalization pass entirely, but
             # keep the rate-limiting bookkeeping fresh so that a later real
@@ -182,7 +185,9 @@ class WGEasyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             # to allowedIps as a last resort for any future/other shape.
             allowed_ips = client.get("allowedIps") or []
             inferred_ipv4 = (
-                allowed_ips[0] if isinstance(allowed_ips, list) and allowed_ips else None
+                allowed_ips[0]
+                if isinstance(allowed_ips, list) and allowed_ips
+                else None
             )
             ipv4_address = (
                 client.get("ipv4Address") or client.get("address") or inferred_ipv4

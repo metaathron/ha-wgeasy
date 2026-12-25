@@ -152,38 +152,40 @@ class WGEasyV15Client:
             "Accept": "application/json",
         }
         try:
-            async with aiohttp.ClientSession(
-                cookie_jar=aiohttp.DummyCookieJar()
-            ) as admin_session:
-                async with admin_session.request(
+            async with (
+                aiohttp.ClientSession(
+                    cookie_jar=aiohttp.DummyCookieJar()
+                ) as admin_session,
+                admin_session.request(
                     method,
                     f"{self._base_url}{path}",
                     headers=headers,
                     ssl=self._verify_ssl,
-                ) as response:
-                    if response.status == 401:
-                        raise WGEasyAuthError(
-                            "Admin credentials rejected (wrong username/password, "
-                            "or the account uses 2FA, which API access doesn't support)"
-                        )
-                    if response.status == 403:
-                        raise WGEasyForbiddenError(
-                            "Server refused the request (password login disabled "
-                            "on wg-easy, or the account isn't an admin)"
-                        )
-                    if response.status >= 400:
-                        raise WGEasyApiError(
-                            f"HTTP {response.status} on {method} {path}: "
-                            f"{await _error_message(response)}"
-                        )
-                    if response.content_length == 0:
-                        return None
-                    try:
-                        return await response.json(content_type=None)
-                    except ValueError as err:
-                        raise WGEasyApiError(
-                            f"Unexpected non-JSON response from {method} {path}"
-                        ) from err
+                ) as response,
+            ):
+                if response.status == 401:
+                    raise WGEasyAuthError(
+                        "Admin credentials rejected (wrong username/password, "
+                        "or the account uses 2FA, which API access doesn't support)"
+                    )
+                if response.status == 403:
+                    raise WGEasyForbiddenError(
+                        "Server refused the request (password login disabled "
+                        "on wg-easy, or the account isn't an admin)"
+                    )
+                if response.status >= 400:
+                    raise WGEasyApiError(
+                        f"HTTP {response.status} on {method} {path}: "
+                        f"{await _error_message(response)}"
+                    )
+                if response.content_length == 0:
+                    return None
+                try:
+                    return await response.json(content_type=None)
+                except ValueError as err:
+                    raise WGEasyApiError(
+                        f"Unexpected non-JSON response from {method} {path}"
+                    ) from err
         except (ClientError, TimeoutError) as err:
             raise WGEasyApiError(f"Admin request failed: {err}") from err
 
@@ -267,7 +269,9 @@ class WGEasyV14Client:
 
                 cookie = response.cookies.get("connect.sid")
                 if not cookie:
-                    raise WGEasyApiError("Login succeeded but no session cookie was returned")
+                    raise WGEasyApiError(
+                        "Login succeeded but no session cookie was returned"
+                    )
                 self._session_cookie = cookie.value
         except ClientError as err:
             raise WGEasyApiError(f"Login request failed: {err}") from err
@@ -289,7 +293,9 @@ class WGEasyV14Client:
                 if response.status == 401:
                     # Session likely expired; drop it so the next poll logs in again.
                     self._session_cookie = None
-                    raise WGEasyAuthError("Session expired - will re-authenticate next poll")
+                    raise WGEasyAuthError(
+                        "Session expired - will re-authenticate next poll"
+                    )
                 if response.status >= 400:
                     body = await response.text()
                     raise WGEasyApiError(f"HTTP {response.status}: {body[:200]}")
@@ -398,7 +404,9 @@ async def async_probe_wg_easy_version(
     base_url = _strip_known_endpoint_suffix(url)
     _LOGGER.debug("wg-easy probe: input url=%r -> base_url=%r", url, base_url)
 
-    async with aiohttp.ClientSession(cookie_jar=aiohttp.DummyCookieJar()) as probe_session:
+    async with aiohttp.ClientSession(
+        cookie_jar=aiohttp.DummyCookieJar()
+    ) as probe_session:
         try:
             async with probe_session.get(
                 f"{base_url}/api/release", ssl=verify_ssl

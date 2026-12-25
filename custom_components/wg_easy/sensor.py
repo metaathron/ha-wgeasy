@@ -36,7 +36,9 @@ async def async_setup_entry(hass, entry: WGEasyConfigEntry, async_add_entities):
     ]
 
     async_add_entities(initial_entities)
-    entry.async_on_unload(coordinator.async_add_listener(manager.handle_coordinator_update))
+    entry.async_on_unload(
+        coordinator.async_add_listener(manager.handle_coordinator_update)
+    )
 
 
 class WGBasePeerEntity(CoordinatorEntity):
@@ -66,11 +68,16 @@ class WGBasePeerEntity(CoordinatorEntity):
         )
 
     def _set_entity_id(self, platform: str, suffix: str) -> None:
-        self.entity_id = f"{platform}.{ENTITY_ID_PREFIX}_{self.client_name_slug}_{suffix}"
+        self.entity_id = (
+            f"{platform}.{ENTITY_ID_PREFIX}_{self.client_name_slug}_{suffix}"
+        )
 
     def async_write_ha_state(self) -> None:
         current_state = (getattr(self, "native_value", None), self.available)
-        if self._last_pushed_state is not None and current_state == self._last_pushed_state:
+        if (
+            self._last_pushed_state is not None
+            and current_state == self._last_pushed_state
+        ):
             return
         self._last_pushed_state = current_state
         super().async_write_ha_state()
@@ -109,7 +116,10 @@ class WGSummarySensor(CoordinatorEntity, SensorEntity):
 
     def async_write_ha_state(self) -> None:
         current_state = (self.native_value, self.available)
-        if self._last_pushed_state is not None and current_state == self._last_pushed_state:
+        if (
+            self._last_pushed_state is not None
+            and current_state == self._last_pushed_state
+        ):
             return
         self._last_pushed_state = current_state
         super().async_write_ha_state()
@@ -207,7 +217,9 @@ class WGPeerHandshakeSensor(WGBasePeerEntity, SensorEntity):
         if not client or not client["latestHandshakeAt"]:
             return None
 
-        return datetime.fromisoformat(client["latestHandshakeAt"].replace("Z", "+00:00"))
+        return datetime.fromisoformat(
+            client["latestHandshakeAt"].replace("Z", "+00:00")
+        )
 
 
 def create_peer_sensor_entities(coordinator, client):

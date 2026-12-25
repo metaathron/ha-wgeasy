@@ -30,7 +30,9 @@ async def async_setup_entry(hass, entry: WGEasyConfigEntry, async_add_entities):
     if initial_entities:
         async_add_entities(initial_entities)
 
-    entry.async_on_unload(coordinator.async_add_listener(manager.handle_coordinator_update))
+    entry.async_on_unload(
+        coordinator.async_add_listener(manager.handle_coordinator_update)
+    )
 
 
 class WGPeerSwitch(CoordinatorEntity, SwitchEntity):

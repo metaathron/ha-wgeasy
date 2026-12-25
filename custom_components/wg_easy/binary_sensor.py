@@ -19,14 +19,18 @@ async def async_setup_entry(hass, entry: WGEasyConfigEntry, async_add_entities):
     manager = DynamicPeerEntityManager(
         coordinator=coordinator,
         async_add_entities=async_add_entities,
-        create_entities=lambda client: create_peer_binary_entities(coordinator, client, entry),
+        create_entities=lambda client: create_peer_binary_entities(
+            coordinator, client, entry
+        ),
     )
 
     initial_entities = manager.build_initial_entities()
     if initial_entities:
         async_add_entities(initial_entities)
 
-    entry.async_on_unload(coordinator.async_add_listener(manager.handle_coordinator_update))
+    entry.async_on_unload(
+        coordinator.async_add_listener(manager.handle_coordinator_update)
+    )
 
 
 class WGPeerBinarySensor(CoordinatorEntity, BinarySensorEntity):
@@ -40,7 +44,9 @@ class WGPeerBinarySensor(CoordinatorEntity, BinarySensorEntity):
         self._attr_has_entity_name = True
         self._attr_translation_key = sensor_type
         self._attr_unique_id = f"wg_{self.client_key}_{sensor_type}"
-        self.entity_id = f"binary_sensor.{ENTITY_ID_PREFIX}_{self.client_name_slug}_{sensor_type}"
+        self.entity_id = (
+            f"binary_sensor.{ENTITY_ID_PREFIX}_{self.client_name_slug}_{sensor_type}"
+        )
         self._last_pushed_state: tuple[Any, bool] | None = None
 
     def _get_client(self):
@@ -94,7 +100,10 @@ class WGPeerBinarySensor(CoordinatorEntity, BinarySensorEntity):
     def async_write_ha_state(self) -> None:
         """Skip redundant state writes to Home Assistant when nothing changed."""
         current_state = (self.is_on, self.available)
-        if self._last_pushed_state is not None and current_state == self._last_pushed_state:
+        if (
+            self._last_pushed_state is not None
+            and current_state == self._last_pushed_state
+        ):
             return
         self._last_pushed_state = current_state
         super().async_write_ha_state()

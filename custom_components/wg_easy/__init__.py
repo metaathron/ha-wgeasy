@@ -31,7 +31,9 @@ _LOGGER = logging.getLogger(__name__)
 type WGEasyConfigEntry = ConfigEntry[WGEasyCoordinator]
 
 
-def _migrate_online_timeout_option(hass: HomeAssistant, entry: WGEasyConfigEntry) -> None:
+def _migrate_online_timeout_option(
+    hass: HomeAssistant, entry: WGEasyConfigEntry
+) -> None:
     """One-time, automatic migration of the online-timeout option from minutes to seconds.
 
     Existing installs stored this as an integer number of minutes under

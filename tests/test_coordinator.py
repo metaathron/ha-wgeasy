@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import json
 
-import pytest
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.update_coordinator import UpdateFailed
+import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.wg_easy.api import WGEasyApiError, WGEasyAuthError
@@ -70,7 +70,9 @@ async def test_normalize_v14_list(hass):
 
 async def test_normalize_allowed_ips_fallback_and_garbage(hass):
     coord = _coordinator(hass)
-    data = coord._normalize_payload({"clients": [{"publicKey": "K", "allowedIps": ["10.0.0.9/32"]}]})
+    data = coord._normalize_payload(
+        {"clients": [{"publicKey": "K", "allowedIps": ["10.0.0.9/32"]}]}
+    )
     assert data["clients"][0]["ipv4Address"] == "10.0.0.9/32"
     assert coord._normalize_payload("nonsense")["clients"] == []
     assert coord._normalize_payload([{"name": "no key"}])["clients"] == []
@@ -78,8 +80,12 @@ async def test_normalize_allowed_ips_fallback_and_garbage(hass):
 
 async def test_transfer_rate_is_never_negative(hass):
     coord = _coordinator(hass)
-    coord._normalize_payload({"clients": [{"publicKey": "K", "transferRx": 1000, "transferTx": 1000}]})
-    data = coord._normalize_payload({"clients": [{"publicKey": "K", "transferRx": 10, "transferTx": 2000}]})
+    coord._normalize_payload(
+        {"clients": [{"publicKey": "K", "transferRx": 1000, "transferTx": 1000}]}
+    )
+    data = coord._normalize_payload(
+        {"clients": [{"publicKey": "K", "transferRx": 10, "transferTx": 2000}]}
+    )
     assert data["clients"][0]["transferRxRate"] == 0.0
     assert data["clients"][0]["transferTxRate"] >= 0.0
 
@@ -165,7 +171,9 @@ async def test_device_of_removed_peer_is_deleted(hass):
     entry.add_to_hass(hass)
     registry = dr.async_get(hass)
     for key in ("AAAAAAAAAA", "BBBBBBBBBB"):
-        registry.async_get_or_create(config_entry_id="entry", identifiers={(DOMAIN, key)})
+        registry.async_get_or_create(
+            config_entry_id="entry", identifiers={(DOMAIN, key)}
+        )
 
     coord = _coordinator(hass)
     coord._remove_stale_devices({"AAAAAAAAAA", "BBBBBBBBBB"})
