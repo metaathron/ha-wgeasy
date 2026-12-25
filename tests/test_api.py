@@ -10,6 +10,7 @@ from aiohttp.test_utils import TestServer
 from custom_components.wg_easy.api import (
     WGEasyApiError,
     WGEasyAuthError,
+    WGEasyForbiddenError,
     WGEasyNotDetectedError,
     WGEasyV14Client,
     WGEasyV15Client,
@@ -196,3 +197,129 @@ async def test_v14_client_login_and_data():
                 await WGEasyV14Client(session, str(server.make_url("/")), None).async_fetch_raw()
     finally:
         await server.close()
+
+
+# --- peer enable/disable (v14 + v15) -------------------------------------
+
+
+def _v15_admin_app(calls: list) -> web.Application:
+    import base64
+
+    def authed(request: web.Request) -> bool:
+        expected = "Basic " + base64.b64encode(b"admin:secret").decode()
+        return request.headers.get("Authorization") == expected
+
+    async def list_clients(request):
+        if not authed(request):
+            return web.json_response({"statusMessage": "Session failed"}, status=401)
+        return web.json_response([{"id": 7, "publicKey": "PK7", "name": "a"}])
+
+    async def toggle(request):
+        if not authed(request):
+            return web.json_response({"statusMessage": "Session failed"}, status=401)
+        calls.append((request.match_info["id"], request.match_info["action"]))
+        return web.json_response({"success": True})
+
+    app = web.Application()
+    app.router.add_get("/api/client", list_clients)
+    app.router.add_post("/api/client/{id}/{action:enable|disable}", toggle)
+    return app
+
+
+async def test_v15_admin_toggle_uses_basic_auth_and_resolves_id():
+    calls: list = []
+    server = await _serve(_v15_admin_app(calls))
+    try:
+        async with aiohttp.ClientSession() as session:
+            client = WGEasyV15Client(
+                session,
+                str(server.make_url("/")),
+                None,
+                admin_username="admin",
+                admin_password="secret",
+            )
+            assert client.has_admin
+            await client.async_set_client_enabled("PK7", False)
+            await client.async_set_client_enabled("PK7", True)
+            with pytest.raises(WGEasyApiError):
+                await client.async_set_client_enabled("UNKNOWN", True)
+    finally:
+        await server.close()
+    assert calls == [("7", "disable"), ("7", "enable")]
+
+
+async def test_v15_admin_wrong_password_and_missing_credentials():
+    server = await _serve(_v15_admin_app([]))
+    try:
+        async with aiohttp.ClientSession() as session:
+            bad = WGEasyV15Client(
+                session,
+                str(server.make_url("/")),
+                None,
+                admin_username="admin",
+                admin_password="nope",
+            )
+            with pytest.raises(WGEasyAuthError):
+                await bad.async_check_admin_credentials()
+            none = WGEasyV15Client(session, str(server.make_url("/")), "t")
+            assert not none.has_admin
+            with pytest.raises(WGEasyApiError):
+                await none.async_set_client_enabled("PK7", True)
+    finally:
+        await server.close()
+
+
+async def test_v15_admin_forbidden():
+    async def forbidden(request):
+        return web.json_response({"statusMessage": "disabled"}, status=403)
+
+    app = web.Application()
+    app.router.add_get("/api/client", forbidden)
+    server = await _serve(app)
+    try:
+        async with aiohttp.ClientSession() as session:
+            client = WGEasyV15Client(
+                session,
+                str(server.make_url("/")),
+                None,
+                admin_username="admin",
+                admin_password="secret",
+            )
+            with pytest.raises(WGEasyForbiddenError):
+                await client.async_check_admin_credentials()
+    finally:
+        await server.close()
+
+
+async def test_v14_toggle_with_relogin_on_expired_session():
+    calls: list = []
+    state = {"valid": "abc"}
+
+    async def login(request):
+        body = await request.json()
+        if body.get("password") != "good":
+            return web.json_response({"error": "bad"}, status=401)
+        state["valid"] = "fresh"
+        resp = web.json_response({"success": True})
+        resp.set_cookie("connect.sid", "fresh")
+        return resp
+
+    async def toggle(request):
+        if request.cookies.get("connect.sid") != state["valid"]:
+            return web.Response(status=401)
+        calls.append((request.match_info["id"], request.match_info["action"]))
+        return web.json_response({"success": True})
+
+    app = web.Application()
+    app.router.add_post("/api/session", login)
+    app.router.add_post("/api/wireguard/client/{id}/{action:enable|disable}", toggle)
+    server = await _serve(app)
+    try:
+        async with aiohttp.ClientSession() as session:
+            client = WGEasyV14Client(session, str(server.make_url("/")), "good")
+            client._session_cookie = "stale"  # simulates an expired session
+            await client.async_set_client_enabled("uuid-1", False)
+            await client.async_set_client_enabled("uuid-1", True)
+    finally:
+        await server.close()
+    assert calls == [("uuid-1", "disable"), ("uuid-1", "enable")]

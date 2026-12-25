@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "WG Easy",
-        "description": "Step 1 of 2: enter the server address (e.g. https://host or https://host/subpath - just the base address, no need to add any API path) and API version. The URL/version will be checked (without any credentials yet) before you're asked for a password or token.",
+        "description": "Step 1: enter the server address (e.g. https://host or https://host/subpath - just the base address, no need to add any API path) and API version. The URL/version will be checked (without any credentials yet) before you're asked for a password or token.",
         "data": {
           "url": "Server address (e.g. https://host or https://host/subpath)",
           "api_version": "wg-easy API version (auto, v14, v15)",
@@ -16,7 +16,7 @@
       },
       "credentials": {
         "title": "WG Easy – credentials",
-        "description": "Step 2 of 2: detected/selected API version: {api_version}.",
+        "description": "Step 2: detected/selected API version: {api_version}.",
         "data": {
           "token": "API token (v15)",
           "password": "Password (v14)"
@@ -28,7 +28,7 @@
       },
       "reconfigure": {
         "title": "Reconfigure WG Easy",
-        "description": "Step 1 of 2: update the server address and/or API version.",
+        "description": "Step 1: update the server address and/or API version.",
         "data": {
           "url": "Server address (e.g. https://host or https://host/subpath)",
           "api_version": "wg-easy API version (auto, v14, v15)",
@@ -40,7 +40,7 @@
       },
       "reconfigure_credentials": {
         "title": "Reconfigure WG Easy – credentials",
-        "description": "Step 2 of 2: detected/selected API version: {api_version}.",
+        "description": "Step 2: detected/selected API version: {api_version}.",
         "data": {
           "token": "API token (v15)",
           "password": "Password (v14)"
@@ -49,12 +49,38 @@
           "token": "The Bearer Password set under Admin Panel → General → Metrics in the wg-easy web UI. This integration automatically appends /metrics/json to your server address to reach it.",
           "password": "The same password you use to log in to the wg-easy web UI (set via the PASSWORD_HASH environment variable on the wg-easy container)."
         }
+      },
+      "admin": {
+        "title": "WG Easy – admin account (optional)",
+        "description": "Step 3 (v15 only, optional): enter your wg-easy admin username and password to get an enable/disable switch for every peer. Leave the password empty to skip - no switches are created then (the token alone is read-only). Accounts with two-factor authentication can't be used.",
+        "data": {
+          "v15_username": "Admin username",
+          "v15_admin_password": "Admin password"
+        },
+        "data_description": {
+          "v15_username": "The username you log in with in the wg-easy web UI (usually 'admin').",
+          "v15_admin_password": "Your wg-easy login password. Leave empty to skip (or to remove saved credentials when reconfiguring)."
+        }
+      },
+      "reconfigure_admin": {
+        "title": "Reconfigure WG Easy – admin account (optional)",
+        "description": "Step 3 (v15 only, optional): enter your wg-easy admin username and password to get an enable/disable switch for every peer. Leave the password empty to skip - no switches are created then (the token alone is read-only). Accounts with two-factor authentication can't be used.",
+        "data": {
+          "v15_username": "Admin username",
+          "v15_admin_password": "Admin password"
+        },
+        "data_description": {
+          "v15_username": "The username you log in with in the wg-easy web UI (usually 'admin').",
+          "v15_admin_password": "Your wg-easy login password. Leave empty to skip (or to remove saved credentials when reconfiguring)."
+        }
       }
     },
     "error": {
       "cannot_connect": "Couldn't reach this address. Check that the URL is correct, the server is running and reachable from Home Assistant (no firewall/VPN in the way), and that the SSL verification setting matches your certificate (turn it off only for a trusted self-signed certificate).",
       "not_wg_easy": "This address answered, but it doesn't look like a wg-easy server. Double-check the URL, or pick the API version manually instead of auto if you're sure it's correct.",
-      "invalid_auth": "The token/password was rejected by the server. Double-check it (Admin Panel → General → Metrics for the v15 token, or your login password for v14) and try again."
+      "invalid_auth": "The token/password was rejected by the server. Double-check it (Admin Panel → General → Metrics for the v15 token, or your login password for v14) and try again.",
+      "invalid_admin_auth": "The admin username/password was rejected. Check them - accounts with two-factor authentication can't be used for API access.",
+      "admin_forbidden": "wg-easy refused password login. Either password authentication is disabled on the server (DISABLE_PASSWORD_AUTH) or this account isn't an admin."
     },
     "abort": {
       "already_configured": "This integration is already configured.",

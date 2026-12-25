@@ -112,3 +112,47 @@ async def test_update_data_failures(hass, result):
     coord._client = _FakeClient(result)
     with pytest.raises(UpdateFailed):
         await coord._async_update_data()
+
+
+class _ToggleClient:
+    def __init__(self, error=None):
+        self.calls = []
+        self.error = error
+        self.has_admin = True
+
+    async def async_set_client_enabled(self, ident, enabled):
+        if self.error:
+            raise self.error
+        self.calls.append((ident, enabled))
+
+
+async def _noop():
+    return None
+
+
+async def test_toggle_v14_uses_peer_id(hass):
+    coord = _coordinator(hass, API_VERSION_V14)
+    coord.peer_map = {"PUBKEY": {"id": "uuid-1", "publicKey": "PUBKEY"}}
+    coord._client = _ToggleClient()
+    coord.async_request_refresh = _noop
+    assert coord.supports_toggle
+    await coord.async_set_client_enabled("PUBKEY", False)
+    assert coord._client.calls == [("uuid-1", False)]
+
+
+async def test_toggle_v15_uses_public_key_and_error_is_translated(hass):
+    from homeassistant.exceptions import HomeAssistantError
+
+    coord = _coordinator(hass)
+    coord._client = _ToggleClient()
+    coord.async_request_refresh = _noop
+    await coord.async_set_client_enabled("PUBKEY", True)
+    assert coord._client.calls == [("PUBKEY", True)]
+
+    coord._client = _ToggleClient(WGEasyApiError("boom"))
+    with pytest.raises(HomeAssistantError):
+        await coord.async_set_client_enabled("PUBKEY", True)
+
+
+async def test_supports_toggle_v15_requires_admin(hass):
+    assert _coordinator(hass).supports_toggle is False

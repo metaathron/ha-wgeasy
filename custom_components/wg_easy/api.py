@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import base64
 import logging
+from typing import Any
+from urllib.parse import quote
 
 import aiohttp
 from aiohttp import ClientError, ClientSession
@@ -14,6 +17,14 @@ class WGEasyApiError(Exception):
 
 class WGEasyAuthError(WGEasyApiError):
     """Raised when authentication with the WG Easy API fails."""
+
+
+class WGEasyForbiddenError(WGEasyApiError):
+    """Raised when the server refuses the request (HTTP 403).
+
+    For wg-easy v15 this means password/Basic auth is disabled on the server
+    (DISABLE_PASSWORD_AUTH) or the account lacks the required permissions.
+    """
 
 
 class WGEasyNotDetectedError(WGEasyApiError):
@@ -40,6 +51,22 @@ def _strip_known_endpoint_suffix(url: str) -> str:
     return base
 
 
+async def _error_message(response: aiohttp.ClientResponse) -> str:
+    """Best-effort short message from an error response (JSON or text)."""
+    try:
+        body = await response.json(content_type=None)
+    except (ValueError, ClientError):
+        body = None
+    if isinstance(body, dict):
+        for key in ("message", "statusMessage", "error"):
+            if isinstance(body.get(key), str) and body[key]:
+                return body[key][:200]
+    try:
+        return (await response.text())[:200]
+    except ClientError:
+        return ""
+
+
 class WGEasyV15Client:
     """Talks to wg-easy v15's Bearer-token-secured metrics endpoint.
 
@@ -63,11 +90,19 @@ class WGEasyV15Client:
         url: str,
         token: str | None,
         verify_ssl: bool = True,
+        admin_username: str | None = None,
+        admin_password: str | None = None,
     ) -> None:
         self._session = session
+        self._base_url = _strip_known_endpoint_suffix(url)
         self._url = self._normalize_url(url)
         self._token = token
         self._verify_ssl = verify_ssl
+        self._admin_username = admin_username
+        self._admin_password = admin_password
+        # publicKey -> numeric database id (metrics only exposes publicKey,
+        # but the enable/disable routes are keyed by id).
+        self._client_id_cache: dict[str, str] = {}
 
     @staticmethod
     def _normalize_url(url: str) -> str:
@@ -93,6 +128,102 @@ class WGEasyV15Client:
                 return await response.read()
         except ClientError as err:
             raise WGEasyApiError(f"Request failed: {err}") from err
+
+    @property
+    def has_admin(self) -> bool:
+        return bool(self._admin_username and self._admin_password)
+
+    async def _async_admin_request(self, method: str, path: str) -> Any:
+        """Call wg-easy v15's admin REST API with HTTP Basic auth.
+
+        v15 accepts ``Authorization: Basic base64(user:password)`` on every
+        ``/api/...`` route (src/server/utils/session.ts), so no login/session
+        cookie is needed. It is stateless, and a throwaway cookie-less session
+        is used so nothing leaks into (or out of) Home Assistant's shared
+        session. Not available for accounts with 2FA enabled, or when the
+        server runs with DISABLE_PASSWORD_AUTH.
+        """
+        if not self.has_admin:
+            raise WGEasyApiError("No admin credentials configured for the v15 API")
+
+        raw = f"{self._admin_username}:{self._admin_password}".encode()
+        headers = {
+            "Authorization": f"Basic {base64.b64encode(raw).decode()}",
+            "Accept": "application/json",
+        }
+        try:
+            async with aiohttp.ClientSession(
+                cookie_jar=aiohttp.DummyCookieJar()
+            ) as admin_session:
+                async with admin_session.request(
+                    method,
+                    f"{self._base_url}{path}",
+                    headers=headers,
+                    ssl=self._verify_ssl,
+                ) as response:
+                    if response.status == 401:
+                        raise WGEasyAuthError(
+                            "Admin credentials rejected (wrong username/password, "
+                            "or the account uses 2FA, which API access doesn't support)"
+                        )
+                    if response.status == 403:
+                        raise WGEasyForbiddenError(
+                            "Server refused the request (password login disabled "
+                            "on wg-easy, or the account isn't an admin)"
+                        )
+                    if response.status >= 400:
+                        raise WGEasyApiError(
+                            f"HTTP {response.status} on {method} {path}: "
+                            f"{await _error_message(response)}"
+                        )
+                    if response.content_length == 0:
+                        return None
+                    try:
+                        return await response.json(content_type=None)
+                    except ValueError as err:
+                        raise WGEasyApiError(
+                            f"Unexpected non-JSON response from {method} {path}"
+                        ) from err
+        except (ClientError, TimeoutError) as err:
+            raise WGEasyApiError(f"Admin request failed: {err}") from err
+
+    async def _async_refresh_client_ids(self) -> None:
+        clients = await self._async_admin_request("GET", "/api/client")
+        if isinstance(clients, dict):
+            clients = clients.get("clients", [])
+        if not isinstance(clients, list):
+            raise WGEasyApiError("Unexpected response from GET /api/client")
+        self._client_id_cache = {
+            client["publicKey"]: str(client["id"])
+            for client in clients
+            if isinstance(client, dict)
+            and client.get("publicKey")
+            and client.get("id") is not None
+        }
+
+    async def async_check_admin_credentials(self) -> None:
+        """Verify the admin credentials (raises WGEasyAuthError/WGEasyApiError)."""
+        await self._async_refresh_client_ids()
+
+    async def async_set_client_enabled(self, public_key: str, enabled: bool) -> None:
+        action = "enable" if enabled else "disable"
+        for attempt in (1, 2):
+            if public_key not in self._client_id_cache:
+                await self._async_refresh_client_ids()
+            client_id = self._client_id_cache.get(public_key)
+            if client_id is None:
+                raise WGEasyApiError("Peer not found on the server")
+            try:
+                await self._async_admin_request(
+                    "POST", f"/api/client/{quote(client_id, safe='')}/{action}"
+                )
+                return
+            except WGEasyApiError as err:
+                # Stale id (peer deleted/recreated): refresh once and retry.
+                if attempt == 1 and "HTTP 404" in str(err):
+                    self._client_id_cache.pop(public_key, None)
+                    continue
+                raise
 
 
 class WGEasyV14Client:
@@ -165,6 +296,33 @@ class WGEasyV14Client:
                 return await response.read()
         except ClientError as err:
             raise WGEasyApiError(f"Request failed: {err}") from err
+
+    async def async_set_client_enabled(self, client_id: str, enabled: bool) -> None:
+        """Enable/disable a peer (POST /api/wireguard/client/{id}/enable|disable)."""
+        action = "enable" if enabled else "disable"
+        url = f"{self._base_url}/api/wireguard/client/{quote(client_id, safe='')}/{action}"
+        for attempt in (1, 2):
+            if not self._session_cookie:
+                await self._async_login()
+            try:
+                async with self._session.post(
+                    url,
+                    cookies={"connect.sid": self._session_cookie},
+                    ssl=self._verify_ssl,
+                ) as response:
+                    if response.status == 401:
+                        # Session expired: log in again once and retry.
+                        self._session_cookie = None
+                        if attempt == 1:
+                            continue
+                        raise WGEasyAuthError("Unauthorized - check password")
+                    if response.status >= 400:
+                        raise WGEasyApiError(
+                            f"HTTP {response.status}: {await _error_message(response)}"
+                        )
+                    return
+            except ClientError as err:
+                raise WGEasyApiError(f"Request failed: {err}") from err
 
 
 async def _looks_like_json(response) -> bool:

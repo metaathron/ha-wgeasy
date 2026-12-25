@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "WG Easy",
-        "description": "Krok 1 z 2: zadejte adresu serveru (např. https://host nebo https://host/podcesta – stačí základní adresa, není třeba přidávat žádnou cestu API) a verzi API. Adresa a verze se ověří (zatím bez přihlašovacích údajů), než budete požádáni o heslo nebo token.",
+        "description": "Krok 1: zadejte adresu serveru (např. https://host nebo https://host/podcesta – stačí základní adresa, není třeba přidávat žádnou cestu API) a verzi API. Adresa a verze se ověří (zatím bez přihlašovacích údajů), než budete požádáni o heslo nebo token.",
         "data": {
           "url": "Adresa serveru (např. https://host nebo https://host/podcesta)",
           "api_version": "Verze API wg-easy (auto, v14, v15)",
@@ -16,7 +16,7 @@
       },
       "credentials": {
         "title": "WG Easy – přihlašovací údaje",
-        "description": "Krok 2 z 2: zjištěná/zvolená verze API: {api_version}.",
+        "description": "Krok 2: zjištěná/zvolená verze API: {api_version}.",
         "data": {
           "token": "API token (v15)",
           "password": "Heslo (v14)"
@@ -28,7 +28,7 @@
       },
       "reconfigure": {
         "title": "Rekonfigurace WG Easy",
-        "description": "Krok 1 z 2: aktualizujte adresu serveru a/nebo verzi API.",
+        "description": "Krok 1: aktualizujte adresu serveru a/nebo verzi API.",
         "data": {
           "url": "Adresa serveru (např. https://host nebo https://host/podcesta)",
           "api_version": "Verze API wg-easy (auto, v14, v15)",
@@ -40,7 +40,7 @@
       },
       "reconfigure_credentials": {
         "title": "Rekonfigurace WG Easy – přihlašovací údaje",
-        "description": "Krok 2 z 2: zjištěná/zvolená verze API: {api_version}.",
+        "description": "Krok 2: zjištěná/zvolená verze API: {api_version}.",
         "data": {
           "token": "API token (v15)",
           "password": "Heslo (v14)"
@@ -49,12 +49,38 @@
           "token": "Heslo pro metriky nastavené v Admin Panel → General → Metrics ve webovém rozhraní wg-easy. Tato integrace k adrese serveru automaticky připojí /metrics/json.",
           "password": "Stejné heslo, jaké používáte k přihlášení do webového rozhraní wg-easy (nastavené proměnnou prostředí PASSWORD_HASH v kontejneru wg-easy)."
         }
+      },
+      "admin": {
+        "title": "WG Easy – účet správce (volitelné)",
+        "description": "Krok 3 (jen v15, volitelný): zadejte uživatelské jméno a heslo správce wg-easy a u každého peeru dostanete přepínač pro povolení/zakázání. Nechte heslo prázdné pro přeskočení – přepínače se pak nevytvoří (samotný token je jen pro čtení). Účty s dvoufázovým ověřením nelze použít.",
+        "data": {
+          "v15_username": "Uživatelské jméno správce",
+          "v15_admin_password": "Heslo správce"
+        },
+        "data_description": {
+          "v15_username": "Jméno, kterým se přihlašujete do webového rozhraní wg-easy (obvykle 'admin').",
+          "v15_admin_password": "Vaše přihlašovací heslo do wg-easy. Nechte prázdné pro přeskočení (nebo pro odstranění uložených údajů při rekonfiguraci)."
+        }
+      },
+      "reconfigure_admin": {
+        "title": "Rekonfigurace WG Easy – účet správce (volitelné)",
+        "description": "Krok 3 (jen v15, volitelný): zadejte uživatelské jméno a heslo správce wg-easy a u každého peeru dostanete přepínač pro povolení/zakázání. Nechte heslo prázdné pro přeskočení – přepínače se pak nevytvoří (samotný token je jen pro čtení). Účty s dvoufázovým ověřením nelze použít.",
+        "data": {
+          "v15_username": "Uživatelské jméno správce",
+          "v15_admin_password": "Heslo správce"
+        },
+        "data_description": {
+          "v15_username": "Jméno, kterým se přihlašujete do webového rozhraní wg-easy (obvykle 'admin').",
+          "v15_admin_password": "Vaše přihlašovací heslo do wg-easy. Nechte prázdné pro přeskočení (nebo pro odstranění uložených údajů při rekonfiguraci)."
+        }
       }
     },
     "error": {
       "cannot_connect": "Nepodařilo se připojit k této adrese. Zkontrolujte, že je URL správná, server běží a je dostupný z Home Assistant (nic mu nebrání – firewall/VPN), a že nastavení ověřování SSL odpovídá vašemu certifikátu (vypněte ho jen pro důvěryhodný vlastnoručně podepsaný certifikát).",
       "not_wg_easy": "Tato adresa odpověděla, ale nevypadá jako server wg-easy. Zkontrolujte URL, nebo pokud jste si jistí, že je správná, zvolte verzi API ručně místo auto.",
-      "invalid_auth": "Server odmítl zadaný token/heslo. Zkontrolujte ho (Admin Panel → General → Metrics pro token v15, nebo přihlašovací heslo pro v14) a zkuste to znovu."
+      "invalid_auth": "Server odmítl zadaný token/heslo. Zkontrolujte ho (Admin Panel → General → Metrics pro token v15, nebo přihlašovací heslo pro v14) a zkuste to znovu.",
+      "invalid_admin_auth": "Jméno/heslo správce bylo odmítnuto. Zkontrolujte je – účty s dvoufázovým ověřením nelze pro přístup přes API použít.",
+      "admin_forbidden": "wg-easy odmítlo přihlášení heslem. Buď je na serveru zakázané ověřování heslem (DISABLE_PASSWORD_AUTH), nebo tento účet není správce."
     },
     "abort": {
       "already_configured": "Tato integrace je již nastavená.",

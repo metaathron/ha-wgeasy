@@ -1,6 +1,6 @@
 # WireGuard Easy – Home Assistant Integration
 
-Custom integration for Home Assistant that connects to the WireGuard Easy (wg-easy) API and exposes peers as devices with sensors and binary sensors.
+Custom integration for Home Assistant that connects to the WireGuard Easy (wg-easy) API and exposes peers as devices with sensors, binary sensors and (optional) enable/disable switches.
 
 ## Source project
 https://github.com/wg-easy/wg-easy
@@ -34,7 +34,7 @@ https://github.com/wg-easy/wg-easy
 
 ## Setup
 
-Setup is two steps:
+Setup is two steps (three on v15, the last one optional):
 
 1. **Server address and API version.** Go to Settings → Devices & Services → Add Integration → WG Easy, then enter:
    - **Server address** – just the base address, e.g. `https://your-wg-easy-host` or `https://your-wg-easy-host/subpath` if it's behind a reverse proxy on a subpath. No need to add any API path yourself.
@@ -44,6 +44,8 @@ Setup is two steps:
    On submit, the integration makes an unauthenticated check against the server to confirm it's reachable and (in `auto` mode) to detect which API generation it's running. A bad address or an unreachable server is reported right here, before you're asked for anything sensitive.
 
 2. **Credentials.** Based on what was detected (or what you picked manually), you're asked for exactly one value: **password** if v14, **API token** if v15. It's verified with a real request before the entry is created.
+
+3. **Admin account (v15 only, optional).** Enter your wg-easy admin username and password to get an enable/disable switch for every peer. Leave the password empty to skip – then no switches are created. On v14 the switches work out of the box (they reuse the password from step 2).
 
 ### Which wg-easy version am I running?
 
@@ -65,6 +67,14 @@ In the wg-easy v15 admin panel, go to **Admin Panel → General → Metrics**, a
 
 wg-easy v15 has no general Bearer-token JSON API – the only endpoint secured by this Bearer password is the metrics feature. This integration automatically talks to its JSON variant, `{your server address}/metrics/json`, which returns exactly the peer data needed (client list, transfer stats, handshake times) – you don't need to add `/metrics/json` to the address yourself, just enter the base server address in step 1. Note that wg-easy's officially documented general API (`/api/...`) uses HTTP Basic Auth (same username/password as the web UI) and is unrelated to this token.
 
+### Peer switches (enable/disable)
+
+Every peer gets a `switch` ("enabled") that enables or disables it on the wg-easy server, the same as the toggle in the web UI.
+
+- **v14:** works with the existing password, nothing extra to set up.
+- **v15:** needs your wg-easy **admin username and password** (the metrics token is read-only). They are used via HTTP Basic auth on the admin API. This does **not** work for accounts with two-factor authentication, or if the server runs with `DISABLE_PASSWORD_AUTH` – use a separate admin account without 2FA, or skip the step and keep the sensors only.
+- Credentials can be added/changed/removed later via *Reconfigure*. An expired peer can't be enabled until its expiration date is changed in wg-easy.
+
 ### SSL certificate verification
 
 Certificate verification is on by default. If your wg-easy server is only reachable with a self-signed certificate (e.g. an internal address with no public CA-issued cert), turn "Verify SSL certificate" off in step 1. Only do this on a trusted network – it removes protection against a machine-in-the-middle intercepting the connection to your wg-easy server.
@@ -84,6 +94,7 @@ If you run wg-easy via the `ghcr.io/wg-easy/wg-easy:latest` tag, you are very li
 - Configurable online detection
 - WireGuard server overview
 - wg-easy v14 and v15 API support (auto-detected during setup, or manually selected)
+- Per-peer enable/disable switches (v14 out of the box, v15 with an admin account)
 - Optional SSL certificate verification, for self-signed wg-easy servers
 - On v14, the `endpoint` and `ipv6 address` sensors (which v14 never provides) are created but disabled by default, instead of showing as permanently unavailable
 

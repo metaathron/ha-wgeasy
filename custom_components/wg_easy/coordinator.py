@@ -5,6 +5,7 @@ import logging
 from datetime import datetime, timedelta
 from typing import Any
 
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
@@ -28,6 +29,8 @@ class WGEasyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         password: str | None = None,
         verify_ssl: bool = True,
         poll_interval: int = DEFAULT_POLL_INTERVAL,
+        admin_username: str | None = None,
+        admin_password: str | None = None,
     ) -> None:
         super().__init__(
             hass,
@@ -44,13 +47,51 @@ class WGEasyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if api_version == API_VERSION_V14:
             self._client = WGEasyV14Client(self.session, url, password, verify_ssl)
         else:
-            self._client = WGEasyV15Client(self.session, url, token, verify_ssl)
+            self._client = WGEasyV15Client(
+                self.session,
+                url,
+                token,
+                verify_ssl,
+                admin_username=admin_username,
+                admin_password=admin_password,
+            )
 
         self._known_client_keys: set[str] = set()
         self.peer_map: dict[str, dict[str, Any]] = {}
         self._previous_counters: dict[str, tuple[datetime, int, int]] = {}
         self._last_raw_response: bytes | None = None
         self._last_normalized_data: dict[str, Any] | None = None
+
+    @property
+    def supports_toggle(self) -> bool:
+        """Whether peers can be enabled/disabled.
+
+        v14: always (the existing login password is used). v15: only when an
+        admin username/password was configured.
+        """
+        if self.api_version == API_VERSION_V14:
+            return True
+        return self._client.has_admin  # type: ignore[union-attr]
+
+    async def async_set_client_enabled(self, public_key: str, enabled: bool) -> None:
+        """Enable/disable a peer on the server, then refresh."""
+        try:
+            if self.api_version == API_VERSION_V14:
+                # v14 routes are keyed by the peer's own "id" (kept in the
+                # normalized client dict), not its public key.
+                peer = self.peer_map.get(public_key) or {}
+                await self._client.async_set_client_enabled(  # type: ignore[union-attr]
+                    str(peer.get("id") or public_key), enabled
+                )
+            else:
+                await self._client.async_set_client_enabled(  # type: ignore[union-attr]
+                    public_key, enabled
+                )
+        except WGEasyApiError as err:
+            raise HomeAssistantError(
+                f"Could not {'enable' if enabled else 'disable'} peer: {err}"
+            ) from err
+        await self.async_request_refresh()
 
     async def _async_update_data(self) -> dict[str, Any]:
         try:
