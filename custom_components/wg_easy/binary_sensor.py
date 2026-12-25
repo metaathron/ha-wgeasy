@@ -38,7 +38,7 @@ class WGPeerBinarySensor(CoordinatorEntity, BinarySensorEntity):
         self.sensor_type = sensor_type
         self._entry = entry
         self._attr_has_entity_name = True
-        self._attr_name = sensor_type
+        self._attr_translation_key = sensor_type
         self._attr_unique_id = f"wg_{self.client_key}_{sensor_type}"
         self.entity_id = f"binary_sensor.{ENTITY_ID_PREFIX}_{self.client_name_slug}_{sensor_type}"
         self._last_pushed_state: tuple[Any, bool] | None = None

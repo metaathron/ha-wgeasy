@@ -100,6 +100,14 @@ If you run wg-easy via the `ghcr.io/wg-easy/wg-easy:latest` tag, you are very li
 
 ---
 
+## Support
+
+If you find this integration useful, you can support the development:
+
+[![Buy Me a Coffee](https://www.buymeacoffee.com/assets/img/custom_images/orange_img.png)](https://buymeacoffee.com/metaathron)
+
+---
+
 ## License
 
 This project is licensed under the MIT License.

@@ -97,5 +97,55 @@
         }
       }
     }
+  },
+  "entity": {
+    "sensor": {
+      "configured": {
+        "name": "nastavené"
+      },
+      "enabled": {
+        "name": "povolené"
+      },
+      "connected": {
+        "name": "připojené"
+      },
+      "rx": {
+        "name": "přijato"
+      },
+      "tx": {
+        "name": "odesláno"
+      },
+      "rx_rate": {
+        "name": "rychlost příjmu"
+      },
+      "tx_rate": {
+        "name": "rychlost odesílání"
+      },
+      "endpoint": {
+        "name": "koncový bod"
+      },
+      "ipv4_address": {
+        "name": "adresa IPv4"
+      },
+      "ipv6_address": {
+        "name": "adresa IPv6"
+      },
+      "last_handshake": {
+        "name": "poslední handshake"
+      }
+    },
+    "binary_sensor": {
+      "online": {
+        "name": "online"
+      },
+      "enabled": {
+        "name": "povoleno"
+      }
+    },
+    "switch": {
+      "enabled": {
+        "name": "povoleno"
+      }
+    }
   }
 }

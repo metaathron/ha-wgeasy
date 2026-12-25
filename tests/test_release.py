@@ -1,33 +1,78 @@
-"""Release packaging sanity checks."""
+"""Checks of the files HACS and Home Assistant rely on.
+
+This file is the same in every ha-* repository.
+"""
+
+from __future__ import annotations
 
 import json
-import zipfile
 from pathlib import Path
+import re
+import struct
+from typing import Any
 
-from scripts.build_zip import INTEGRATION, ROOT, build
+import pytest
 
-
-def test_zip_layout(tmp_path):
-    out = tmp_path / "wg_easy.zip"
-    build(out)
-    with zipfile.ZipFile(out) as archive:
-        names = set(archive.namelist())
-    assert "manifest.json" in names
-    assert "__init__.py" in names
-    assert not any(name.startswith("custom_components/") for name in names)
+ROOT = Path(__file__).parent.parent
+INTEGRATION = next((ROOT / "custom_components").glob("*/manifest.json")).parent
+MANIFEST = json.loads((INTEGRATION / "manifest.json").read_text("utf-8"))
 
 
-def test_hacs_json_matches_zip():
+def _texts(data: dict[str, Any], prefix: str = "") -> dict[str, str]:
+    """Flatten a translation file to {"config.step.user.title": "..."}."""
+    texts: dict[str, str] = {}
+    for key, value in data.items():
+        if isinstance(value, dict):
+            texts.update(_texts(value, f"{prefix}{key}."))
+        else:
+            texts[f"{prefix}{key}"] = value
+    return texts
+
+
+def _translation(language: str) -> dict[str, str]:
+    path = INTEGRATION / "translations" / f"{language}.json"
+    return _texts(json.loads(path.read_text("utf-8")))
+
+
+def test_hacs_installs_the_release_zip() -> None:
+    """The file name has to match the archive built by the release workflow."""
     hacs = json.loads((ROOT / "hacs.json").read_text("utf-8"))
     assert hacs["zip_release"] is True
-    assert hacs["filename"] == "wg_easy.zip"
+    assert hacs["hide_default_branch"] is True
+    assert hacs["filename"] == f"{MANIFEST['domain']}.zip"
 
 
-def test_manifest_has_required_keys():
-    manifest = json.loads((INTEGRATION / "manifest.json").read_text("utf-8"))
-    for key in ("domain", "name", "version", "documentation", "issue_tracker", "codeowners"):
-        assert manifest[key]
+def test_manifest() -> None:
+    """The manifest is complete and matches the folder name."""
+    assert MANIFEST["domain"] == INTEGRATION.name
+    for key in (
+        "codeowners",
+        "documentation",
+        "integration_type",
+        "iot_class",
+        "issue_tracker",
+        "name",
+        "version",
+    ):
+        assert MANIFEST[key], key
 
 
-def test_brand_icon_present():
-    assert Path(INTEGRATION / "brand" / "icon.png").is_file()
+def test_czech_translation_is_complete() -> None:
+    """Czech has the same texts and placeholders as English."""
+    english, czech = _translation("en"), _translation("cs")
+    assert czech.keys() == english.keys()
+    for key, text in english.items():
+        assert set(re.findall(r"{\w+}", czech[key])) == set(
+            re.findall(r"{\w+}", text)
+        ), key
+
+
+@pytest.mark.parametrize(("suffix", "size"), [("", 256), ("@2x", 512)])
+def test_brand_icon_size(suffix: str, size: int) -> None:
+    """Icons are square PNGs of the size Home Assistant asks for."""
+    icon = INTEGRATION / "brand" / f"icon{suffix}.png"
+    if suffix and not icon.is_file():
+        pytest.skip("The high resolution icon is optional")
+    header = icon.read_bytes()[:24]
+    assert header[:8] == b"\x89PNG\r\n\x1a\n"
+    assert struct.unpack(">II", header[16:24]) == (size, size)

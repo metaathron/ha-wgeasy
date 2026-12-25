@@ -1,6 +1,7 @@
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
+# Let Home Assistant install its httpx alias before respx is imported.
 addopts = "-p no:respx"
 pythonpath = ["."]
 testpaths = ["tests"]
@@ -15,3 +16,7 @@ ignore = ["E501"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["custom_components"]
+
+[tool.ruff.lint.per-file-ignores]
+# Shared by all ha-* repositories, which sort imports differently.
+"tests/test_release.py" = ["I001"]

@@ -97,5 +97,55 @@
         }
       }
     }
+  },
+  "entity": {
+    "sensor": {
+      "configured": {
+        "name": "configured"
+      },
+      "enabled": {
+        "name": "enabled"
+      },
+      "connected": {
+        "name": "connected"
+      },
+      "rx": {
+        "name": "rx"
+      },
+      "tx": {
+        "name": "tx"
+      },
+      "rx_rate": {
+        "name": "rx_rate"
+      },
+      "tx_rate": {
+        "name": "tx_rate"
+      },
+      "endpoint": {
+        "name": "endpoint"
+      },
+      "ipv4_address": {
+        "name": "ipv4 address"
+      },
+      "ipv6_address": {
+        "name": "ipv6 address"
+      },
+      "last_handshake": {
+        "name": "last handshake"
+      }
+    },
+    "binary_sensor": {
+      "online": {
+        "name": "online"
+      },
+      "enabled": {
+        "name": "enabled"
+      }
+    },
+    "switch": {
+      "enabled": {
+        "name": "enabled"
+      }
+    }
   }
 }

@@ -81,7 +81,7 @@ class WGSummarySensor(CoordinatorEntity, SensorEntity):
         super().__init__(coordinator)
         self.sensor_type = sensor_type
         self._attr_has_entity_name = True
-        self._attr_name = sensor_type
+        self._attr_translation_key = sensor_type
         self._attr_unique_id = f"wg_server_{sensor_type}"
         self.entity_id = f"sensor.{ENTITY_ID_PREFIX}_server_{sensor_type}"
         self._last_pushed_state: tuple[Any, bool] | None = None
@@ -119,7 +119,7 @@ class WGPeerTotalTrafficSensor(WGBasePeerEntity, SensorEntity):
     def __init__(self, coordinator, client, kind):
         super().__init__(coordinator, client)
         self.kind = kind
-        self._attr_name = kind
+        self._attr_translation_key = kind
         self._attr_unique_id = f"wg_{self.client_key}_{kind}"
         self._attr_entity_category = EntityCategory.DIAGNOSTIC
         self._attr_device_class = SensorDeviceClass.DATA_SIZE
@@ -143,7 +143,7 @@ class WGPeerRateSensor(WGBasePeerEntity, SensorEntity):
     def __init__(self, coordinator, client, kind):
         super().__init__(coordinator, client)
         self.kind = kind
-        self._attr_name = kind
+        self._attr_translation_key = kind
         self._attr_unique_id = f"wg_{self.client_key}_{kind}"
         self._attr_entity_category = EntityCategory.DIAGNOSTIC
         self._attr_device_class = SensorDeviceClass.DATA_RATE
@@ -164,10 +164,10 @@ class WGPeerRateSensor(WGBasePeerEntity, SensorEntity):
 
 
 class WGPeerTextSensor(WGBasePeerEntity, SensorEntity):
-    def __init__(self, coordinator, client, kind, sensor_name=None):
+    def __init__(self, coordinator, client, kind, translation_key=None):
         super().__init__(coordinator, client)
         self.kind = kind
-        self._attr_name = sensor_name or kind
+        self._attr_translation_key = translation_key or kind
         self._attr_unique_id = f"wg_{self.client_key}_{kind}"
         self._attr_entity_category = EntityCategory.DIAGNOSTIC
         self._set_entity_id("sensor", slugify(kind))
@@ -195,7 +195,7 @@ class WGPeerTextSensor(WGBasePeerEntity, SensorEntity):
 class WGPeerHandshakeSensor(WGBasePeerEntity, SensorEntity):
     def __init__(self, coordinator, client):
         super().__init__(coordinator, client)
-        self._attr_name = "last handshake"
+        self._attr_translation_key = "last_handshake"
         self._attr_unique_id = f"wg_{self.client_key}_handshake"
         self._attr_entity_category = EntityCategory.DIAGNOSTIC
         self._attr_device_class = SensorDeviceClass.TIMESTAMP
@@ -217,7 +217,7 @@ def create_peer_sensor_entities(coordinator, client):
         WGPeerRateSensor(coordinator, client, "rx_rate"),
         WGPeerRateSensor(coordinator, client, "tx_rate"),
         WGPeerTextSensor(coordinator, client, "endpoint"),
-        WGPeerTextSensor(coordinator, client, "ipv4Address", "ipv4 address"),
-        WGPeerTextSensor(coordinator, client, "ipv6Address", "ipv6 address"),
+        WGPeerTextSensor(coordinator, client, "ipv4Address", "ipv4_address"),
+        WGPeerTextSensor(coordinator, client, "ipv6Address", "ipv6_address"),
         WGPeerHandshakeSensor(coordinator, client),
     ]

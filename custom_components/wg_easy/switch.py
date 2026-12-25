@@ -42,7 +42,7 @@ class WGPeerSwitch(CoordinatorEntity, SwitchEntity):
         self.client_key = client["publicKey"]
         self.client_name_slug = slugify(client.get("name") or self.client_key[:8])
         self._attr_has_entity_name = True
-        self._attr_name = "enabled"
+        self._attr_translation_key = "enabled"
         self._attr_unique_id = f"wg_{self.client_key}_switch_enabled"
         self.entity_id = f"switch.{ENTITY_ID_PREFIX}_{self.client_name_slug}_enabled"
         self._optimistic_is_on: bool | None = None
