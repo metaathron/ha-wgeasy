@@ -234,14 +234,18 @@ class WGEasyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return
 
         device_registry = dr.async_get(self.hass)
+        devices = {
+            identifier: device
+            for device in dr.async_entries_for_config_entry(
+                device_registry, self.config_entry_id
+            )
+            for identifier in device.identifiers
+        }
 
         for client_key in stale_client_keys:
-            device = device_registry.async_get_device(identifiers={(DOMAIN, client_key)})
+            device = devices.get((DOMAIN, client_key))
             if device is not None:
-                device_registry.async_update_device(
-                    device_id=device.id,
-                    remove_config_entry_id=self.config_entry_id,
-                )
+                device_registry.async_remove_device(device.id)
             self._previous_counters.pop(client_key, None)
 
         self._known_client_keys = current_client_keys

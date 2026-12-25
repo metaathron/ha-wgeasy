@@ -5,10 +5,12 @@ from __future__ import annotations
 import json
 
 import pytest
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.update_coordinator import UpdateFailed
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.wg_easy.api import WGEasyApiError, WGEasyAuthError
-from custom_components.wg_easy.const import API_VERSION_V14, API_VERSION_V15
+from custom_components.wg_easy.const import API_VERSION_V14, API_VERSION_V15, DOMAIN
 from custom_components.wg_easy.coordinator import WGEasyCoordinator
 
 
@@ -156,3 +158,18 @@ async def test_toggle_v15_uses_public_key_and_error_is_translated(hass):
 
 async def test_supports_toggle_v15_requires_admin(hass):
     assert _coordinator(hass).supports_toggle is False
+
+
+async def test_device_of_removed_peer_is_deleted(hass):
+    entry = MockConfigEntry(domain=DOMAIN, entry_id="entry")
+    entry.add_to_hass(hass)
+    registry = dr.async_get(hass)
+    for key in ("AAAAAAAAAA", "BBBBBBBBBB"):
+        registry.async_get_or_create(config_entry_id="entry", identifiers={(DOMAIN, key)})
+
+    coord = _coordinator(hass)
+    coord._remove_stale_devices({"AAAAAAAAAA", "BBBBBBBBBB"})
+    coord._remove_stale_devices({"AAAAAAAAAA"})
+
+    devices = dr.async_entries_for_config_entry(registry, "entry")
+    assert [device.identifiers for device in devices] == [{(DOMAIN, "AAAAAAAAAA")}]
