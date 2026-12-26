@@ -10,6 +10,7 @@
 
 ### Development
 
+- Tightened the permissions of the GitHub workflows, pinned the actions they use and added a security policy.
 - Added linting and more tests, unified the test environment with the other integrations.
 
 ## v1.2.0
