@@ -2,14 +2,22 @@
 
 ### New
 
+- When wg-easy refuses the token or password, Home Assistant asks for a new one.
+- Diagnostics can be downloaded from the page of the integration. Names, keys and addresses of peers are hidden.
 - Entity names are translated to Czech. Entity IDs do not change.
+
+### Fixed
+
+- wg-easy v14: a restart of wg-easy no longer makes the entities unavailable until the next update.
 
 ### Changed
 
+- The token and password fields hide their value; the eye icon shows it.
 - Devices of removed peers are deleted without the device registry calls that Home Assistant removes in future versions.
 
 ### Development
 
+- The installation steps in the README are hidden in the Home Assistant Marketplace.
 - Tightened the permissions of the GitHub workflows, pinned the actions they use and added a security policy.
 - Added linting and more tests, unified the test environment with the other integrations.
 
