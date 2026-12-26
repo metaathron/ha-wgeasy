@@ -203,6 +203,18 @@ async def test_v14_client_login_and_data():
         await server.close()
 
 
+async def test_v14_expired_session_logs_in_again():
+    """A restart of wg-easy must not look like a wrong password."""
+    server = await _serve(_v14_app())
+    try:
+        async with aiohttp.ClientSession() as session:
+            client = WGEasyV14Client(session, str(server.make_url("/")), "good")
+            client._session_cookie = "stale"
+            assert b"k1" in await client.async_fetch_raw()
+    finally:
+        await server.close()
+
+
 # --- peer enable/disable (v14 + v15) -------------------------------------
 
 

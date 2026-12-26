@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 
+from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.update_coordinator import UpdateFailed
 import pytest
@@ -113,12 +114,17 @@ async def test_update_data_success_and_cache(hass):
 
 
 @pytest.mark.parametrize(
-    "result", [WGEasyAuthError("x"), WGEasyApiError("y"), b"not json"]
+    ("result", "error"),
+    [
+        (WGEasyAuthError("x"), ConfigEntryAuthFailed),
+        (WGEasyApiError("y"), UpdateFailed),
+        (b"not json", UpdateFailed),
+    ],
 )
-async def test_update_data_failures(hass, result):
+async def test_update_data_failures(hass, result, error):
     coord = _coordinator(hass)
     coord._client = _FakeClient(result)
-    with pytest.raises(UpdateFailed):
+    with pytest.raises(error):
         await coord._async_update_data()
 
 

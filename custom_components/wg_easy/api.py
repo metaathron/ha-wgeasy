@@ -277,31 +277,31 @@ class WGEasyV14Client:
             raise WGEasyApiError(f"Login request failed: {err}") from err
 
     async def async_fetch_raw(self) -> bytes:
-        if not self._session_cookie:
-            await self._async_login()
-
         data_url = f"{self._base_url}/api/wireguard/client"
-        cookies = {"connect.sid": self._session_cookie} if self._session_cookie else {}
-
-        try:
-            async with self._session.get(
-                data_url,
-                headers={"Accept": "application/json"},
-                cookies=cookies,
-                ssl=self._verify_ssl,
-            ) as response:
-                if response.status == 401:
-                    # Session likely expired; drop it so the next poll logs in again.
-                    self._session_cookie = None
-                    raise WGEasyAuthError(
-                        "Session expired - will re-authenticate next poll"
-                    )
-                if response.status >= 400:
-                    body = await response.text()
-                    raise WGEasyApiError(f"HTTP {response.status}: {body[:200]}")
-                return await response.read()
-        except ClientError as err:
-            raise WGEasyApiError(f"Request failed: {err}") from err
+        for attempt in (1, 2):
+            if not self._session_cookie:
+                await self._async_login()
+            try:
+                async with self._session.get(
+                    data_url,
+                    headers={"Accept": "application/json"},
+                    cookies={"connect.sid": self._session_cookie},
+                    ssl=self._verify_ssl,
+                ) as response:
+                    if response.status == 401:
+                        # Sessions end when wg-easy restarts. Log in again once,
+                        # so that only a rejected password counts as an error.
+                        self._session_cookie = None
+                        if attempt == 1:
+                            continue
+                        raise WGEasyApiError("Session refused right after login")
+                    if response.status >= 400:
+                        body = await response.text()
+                        raise WGEasyApiError(f"HTTP {response.status}: {body[:200]}")
+                    return await response.read()
+            except ClientError as err:
+                raise WGEasyApiError(f"Request failed: {err}") from err
+        raise AssertionError("unreachable")
 
     async def async_set_client_enabled(self, client_id: str, enabled: bool) -> None:
         """Enable/disable a peer (POST /api/wireguard/client/{id}/enable|disable)."""

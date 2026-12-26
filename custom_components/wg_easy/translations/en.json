@@ -26,6 +26,14 @@
           "password": "The same password you use to log in to the wg-easy web UI (set via the PASSWORD_HASH environment variable on the wg-easy container)."
         }
       },
+      "reauth_confirm": {
+        "title": "Enter a new token or password",
+        "description": "{name} refused the stored credentials.",
+        "data": {
+          "token": "API token (v15)",
+          "password": "Password (v14)"
+        }
+      },
       "reconfigure": {
         "title": "Reconfigure WG Easy",
         "description": "Step 1: update the server address and/or API version.",
@@ -76,6 +84,7 @@
       }
     },
     "error": {
+      "unknown": "Unexpected error. Check the Home Assistant log.",
       "cannot_connect": "Couldn't reach this address. Check that the URL is correct, the server is running and reachable from Home Assistant (no firewall/VPN in the way), and that the SSL verification setting matches your certificate (turn it off only for a trusted self-signed certificate).",
       "not_wg_easy": "This address answered, but it doesn't look like a wg-easy server. Double-check the URL, or pick the API version manually instead of auto if you're sure it's correct.",
       "invalid_auth": "The token/password was rejected by the server. Double-check it (Admin Panel → General → Metrics for the v15 token, or your login password for v14) and try again.",
@@ -83,6 +92,8 @@
       "admin_forbidden": "wg-easy refused password login. Either password authentication is disabled on the server (DISABLE_PASSWORD_AUTH) or this account isn't an admin."
     },
     "abort": {
+      "reauth_successful": "The new credentials work.",
+      "reconfigure_successful": "The settings were updated.",
       "already_configured": "This integration is already configured.",
       "wrong_account": "The provided URL does not match this configured instance."
     }

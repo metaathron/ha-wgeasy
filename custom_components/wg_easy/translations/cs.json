@@ -26,6 +26,14 @@
           "password": "Stejné heslo, jaké používáte k přihlášení do webového rozhraní wg-easy (nastavené proměnnou prostředí PASSWORD_HASH v kontejneru wg-easy)."
         }
       },
+      "reauth_confirm": {
+        "title": "Zadejte nový token nebo heslo",
+        "description": "{name} odmítl uložené přihlašovací údaje.",
+        "data": {
+          "token": "API token (v15)",
+          "password": "Heslo (v14)"
+        }
+      },
       "reconfigure": {
         "title": "Rekonfigurace WG Easy",
         "description": "Krok 1: aktualizujte adresu serveru a/nebo verzi API.",
@@ -76,6 +84,7 @@
       }
     },
     "error": {
+      "unknown": "Neočekávaná chyba. Podívejte se do logu Home Assistantu.",
       "cannot_connect": "Nepodařilo se připojit k této adrese. Zkontrolujte, že je URL správná, server běží a je dostupný z Home Assistant (nic mu nebrání – firewall/VPN), a že nastavení ověřování SSL odpovídá vašemu certifikátu (vypněte ho jen pro důvěryhodný vlastnoručně podepsaný certifikát).",
       "not_wg_easy": "Tato adresa odpověděla, ale nevypadá jako server wg-easy. Zkontrolujte URL, nebo pokud jste si jistí, že je správná, zvolte verzi API ručně místo auto.",
       "invalid_auth": "Server odmítl zadaný token/heslo. Zkontrolujte ho (Admin Panel → General → Metrics pro token v15, nebo přihlašovací heslo pro v14) a zkuste to znovu.",
@@ -83,6 +92,8 @@
       "admin_forbidden": "wg-easy odmítlo přihlášení heslem. Buď je na serveru zakázané ověřování heslem (DISABLE_PASSWORD_AUTH), nebo tento účet není správce."
     },
     "abort": {
+      "reauth_successful": "Nové přihlašovací údaje fungují.",
+      "reconfigure_successful": "Nastavení bylo aktualizováno.",
       "already_configured": "Tato integrace je již nastavená.",
       "wrong_account": "Zadaná URL neodpovídá této nakonfigurované instanci."
     }

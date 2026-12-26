@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+from collections.abc import Mapping
 import logging
+from typing import Any
 
 from homeassistant import config_entries
 from homeassistant.const import CONF_PASSWORD, CONF_TOKEN, CONF_URL
@@ -39,6 +41,9 @@ from .const import (
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+# Hidden while typing; the eye icon in the field shows the value.
+SECRET = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
 
 
 class WGEasyConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -177,6 +182,39 @@ class WGEasyConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         return self.async_show_form(
             step_id="user",
             data_schema=self._build_address_schema(),
+            errors=errors,
+        )
+
+    async def async_step_reauth(
+        self, entry_data: Mapping[str, Any]
+    ) -> config_entries.ConfigFlowResult:
+        """Ask for new credentials after the server refused the stored ones."""
+        return await self.async_step_reauth_confirm()
+
+    async def async_step_reauth_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> config_entries.ConfigFlowResult:
+        """Check and store the new credentials."""
+        errors: dict[str, str] = {}
+        entry = self._get_reauth_entry()
+        self._url = entry.data[CONF_URL]
+        self._verify_ssl = entry.data.get(CONF_VERIFY_SSL, DEFAULT_VERIFY_SSL)
+        self._effective_version = entry.data[CONF_RESOLVED_API_VERSION]
+
+        if user_input is not None:
+            token = user_input.get(CONF_TOKEN) or None
+            password = user_input.get(CONF_PASSWORD) or None
+            errors = await self._async_check_credentials(token, password)
+            if not errors:
+                return self.async_update_reload_and_abort(
+                    entry,
+                    data_updates={CONF_TOKEN: token, CONF_PASSWORD: password},
+                )
+
+        return self.async_show_form(
+            step_id="reauth_confirm",
+            data_schema=self._build_credentials_schema(),
+            description_placeholders={"name": entry.title},
             errors=errors,
         )
 
@@ -340,10 +378,14 @@ class WGEasyConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         data = data or {}
         if self._effective_version == API_VERSION_V14:
             return vol.Schema(
-                {vol.Required(CONF_PASSWORD, default=data.get(CONF_PASSWORD, "")): str}
+                {
+                    vol.Required(
+                        CONF_PASSWORD, default=data.get(CONF_PASSWORD) or ""
+                    ): SECRET
+                }
             )
         return vol.Schema(
-            {vol.Required(CONF_TOKEN, default=data.get(CONF_TOKEN, "")): str}
+            {vol.Required(CONF_TOKEN, default=data.get(CONF_TOKEN) or ""): SECRET}
         )
 
     def _build_admin_schema(self, data=None):
@@ -356,7 +398,7 @@ class WGEasyConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 vol.Optional(
                     CONF_V15_ADMIN_PASSWORD,
                     default=data.get(CONF_V15_ADMIN_PASSWORD) or "",
-                ): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
+                ): SECRET,
             }
         )
 

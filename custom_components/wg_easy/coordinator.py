@@ -5,7 +5,7 @@ import json
 import logging
 from typing import Any
 
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
@@ -97,7 +97,7 @@ class WGEasyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         try:
             raw_body = await self._client.async_fetch_raw()
         except WGEasyAuthError as err:
-            raise UpdateFailed(f"Authentication failed: {err}") from err
+            raise ConfigEntryAuthFailed(str(err)) from err
         except WGEasyApiError as err:
             raise UpdateFailed(str(err)) from err
 
