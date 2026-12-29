@@ -76,6 +76,8 @@ class WGBasePeerEntity(CoordinatorEntity):
 
 
 class WGSummarySensor(CoordinatorEntity, SensorEntity):
+    _attr_state_class = SensorStateClass.MEASUREMENT
+
     def __init__(self, coordinator, sensor_type):
         super().__init__(coordinator)
         self.sensor_type = sensor_type

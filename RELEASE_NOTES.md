@@ -1,3 +1,9 @@
+## v1.4.0
+
+### Added
+
+- Long-term statistics of the numbers of configured, enabled and connected peers. They start with this version, older values are not added.
+
 ## v1.3.2
 
 ### Changed

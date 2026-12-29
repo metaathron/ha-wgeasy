@@ -27,6 +27,7 @@ from custom_components.wg_easy.const import (
     CONF_RESOLVED_API_VERSION,
     CONF_VERIFY_SSL,
     DOMAIN,
+    SUMMARY_SENSORS,
 )
 
 FETCH = "custom_components.wg_easy.api.WGEasyV15Client.async_fetch_raw"
@@ -257,3 +258,15 @@ async def test_login_cookie_is_not_shared(hass: HomeAssistant) -> None:
         assert isinstance(session.cookie_jar, DummyCookieJar)
     finally:
         await server.close()
+
+
+async def test_summary_sensors_have_statistics(
+    hass: HomeAssistant, fetch: AsyncMock
+) -> None:
+    """Home Assistant keeps the long-term history only of sensors with a state class."""
+    fetch.return_value = _payload(_peer())
+    await _setup(hass)
+    for kind in SUMMARY_SENSORS:
+        state = hass.states.get(f"sensor.wg_server_{kind}")
+        assert state.state == "1"
+        assert state.attributes["state_class"] == "measurement"

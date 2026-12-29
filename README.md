@@ -88,6 +88,7 @@ If you run wg-easy via the `ghcr.io/wg-easy/wg-easy:latest` tag, you are very li
 - Dynamic device creation/removal
 - Peer-level monitoring
 - Transfer statistics (RX/TX, rates)
+- Long-term statistics in Home Assistant
 - Configurable online detection
 - WireGuard server overview
 - wg-easy v14 and v15 API support (auto-detected during setup, or manually selected)
