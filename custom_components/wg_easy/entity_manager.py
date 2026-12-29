@@ -46,8 +46,8 @@ class DynamicPeerEntityManager:
             new_entities.extend(client_entities)
 
         for client_key in current_keys - new_keys:
-            for entity in self._entities_by_key.pop(client_key):
-                entity.async_remove()
+            # Its entities go together with its device, see the coordinator.
+            del self._entities_by_key[client_key]
 
         if new_entities:
             self._async_add_entities(new_entities)

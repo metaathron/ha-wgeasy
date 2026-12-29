@@ -94,8 +94,7 @@
     "abort": {
       "reauth_successful": "Nové přihlašovací údaje fungují.",
       "reconfigure_successful": "Nastavení bylo aktualizováno.",
-      "already_configured": "Tato integrace je již nastavená.",
-      "wrong_account": "Zadaná URL neodpovídá této nakonfigurované instanci."
+      "already_configured": "Tato integrace je již nastavená."
     }
   },
   "options": {

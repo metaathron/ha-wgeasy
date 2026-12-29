@@ -6,6 +6,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_PASSWORD, CONF_TOKEN, CONF_URL
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 
 from .const import (
     API_VERSION_V15,
@@ -21,6 +22,8 @@ from .const import (
     DEFAULT_VERIFY_SSL,
     DOMAIN,
     PLATFORMS,
+    SUMMARY_SENSORS,
+    summary_unique_id,
 )
 from .coordinator import WGEasyCoordinator
 
@@ -89,7 +92,7 @@ def _migrate_verify_ssl_data(hass: HomeAssistant, entry: WGEasyConfigEntry) -> N
     """One-time migration for entries created before the SSL-verification
 
     toggle existed. Defaults to True (verify), matching the behaviour those
-    entries already had (Home Assistant's shared aiohttp session verifies
+    entries already had (Home Assistant's aiohttp session verifies
     certificates by default), so nothing changes for existing users.
     """
     if CONF_VERIFY_SSL in entry.data:
@@ -105,10 +108,29 @@ def _migrate_verify_ssl_data(hass: HomeAssistant, entry: WGEasyConfigEntry) -> N
     )
 
 
+def _migrate_summary_unique_ids(hass: HomeAssistant, entry: WGEasyConfigEntry) -> None:
+    """Tie the summary sensors to their server.
+
+    Up to 1.3.0 their unique IDs were the same for every server, so a second
+    one had no summary sensors. Changing the ID keeps the entity as it is.
+    """
+    registry = er.async_get(hass)
+    new_ids = {
+        f"wg_server_{kind}": summary_unique_id(entry.entry_id, kind)
+        for kind in SUMMARY_SENSORS
+    }
+    for entity in er.async_entries_for_config_entry(registry, entry.entry_id):
+        if entity.unique_id in new_ids:
+            registry.async_update_entity(
+                entity.entity_id, new_unique_id=new_ids[entity.unique_id]
+            )
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: WGEasyConfigEntry) -> bool:
     _migrate_online_timeout_option(hass, entry)
     _migrate_api_version_data(hass, entry)
     _migrate_verify_ssl_data(hass, entry)
+    _migrate_summary_unique_ids(hass, entry)
 
     coordinator = WGEasyCoordinator(
         hass,

@@ -1,3 +1,16 @@
+## v1.3.1
+
+### Fixed
+
+- wg-easy v14: the login is no longer stored together with the cookies of other integrations. It could be sent to other services on the same hostname, and two servers on one hostname logged each other out.
+- Changed options are applied right away instead of after a restart.
+- The address of the server can be changed in **Reconfigure**.
+- With more than one server, each has its own summary sensors. Existing sensors keep their history.
+- The transfer rate of an idle peer drops to zero instead of keeping the last value.
+- An entity has a state right after its entity ID is changed.
+- A server that does not answer in time is reported as a connection problem, after 30 seconds instead of five minutes.
+- Removing a peer no longer leaves a warning in the log.
+
 ## v1.3.0
 
 ### New

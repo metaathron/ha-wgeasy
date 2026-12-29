@@ -94,8 +94,7 @@
     "abort": {
       "reauth_successful": "The new credentials work.",
       "reconfigure_successful": "The settings were updated.",
-      "already_configured": "This integration is already configured.",
-      "wrong_account": "The provided URL does not match this configured instance."
+      "already_configured": "This integration is already configured."
     }
   },
   "options": {

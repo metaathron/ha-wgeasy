@@ -4,10 +4,10 @@ from collections.abc import Mapping
 import logging
 from typing import Any
 
+from aiohttp import ClientSession
 from homeassistant import config_entries
 from homeassistant.const import CONF_PASSWORD, CONF_TOKEN, CONF_URL
 from homeassistant.core import callback
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
     TextSelector,
     TextSelectorConfig,
@@ -22,6 +22,7 @@ from .api import (
     WGEasyNotDetectedError,
     WGEasyV14Client,
     WGEasyV15Client,
+    async_create_session,
     async_probe_wg_easy_version,
 )
 from .const import (
@@ -57,6 +58,14 @@ class WGEasyConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         # Carried from the credentials step to the optional v15 admin step.
         self._token: str | None = None
         self._password: str | None = None
+        self._session: ClientSession | None = None
+
+    @callback
+    def _async_session(self) -> ClientSession:
+        """Return one session for the whole flow, see async_create_session."""
+        if self._session is None:
+            self._session = async_create_session(self.hass)
+        return self._session
 
     async def _async_probe(
         self, url: str, verify_ssl: bool
@@ -67,7 +76,7 @@ class WGEasyConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         doesn't look like wg-easy" so the form can show a more specific,
         human error instead of a generic "cannot connect" for both.
         """
-        session = async_get_clientsession(self.hass)
+        session = self._async_session()
         try:
             detected = await async_probe_wg_easy_version(session, url, verify_ssl)
         except WGEasyNotDetectedError as err:
@@ -88,7 +97,7 @@ class WGEasyConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         silently saved. Distinguishes "wrong credentials" from "couldn't
         reach the server" so the error shown makes sense either way.
         """
-        session = async_get_clientsession(self.hass)
+        session = self._async_session()
         client = (
             WGEasyV14Client(session, self._url, password, self._verify_ssl)
             if self._effective_version == API_VERSION_V14
@@ -109,7 +118,7 @@ class WGEasyConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     ) -> dict[str, str]:
         """Verify the optional v15 admin account before saving it."""
         client = WGEasyV15Client(
-            async_get_clientsession(self.hass),
+            self._async_session(),
             self._url,
             None,
             self._verify_ssl,
@@ -227,8 +236,9 @@ class WGEasyConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             requested_version = user_input.get(CONF_API_VERSION, API_VERSION_AUTO)
             verify_ssl = user_input.get(CONF_VERIFY_SSL, DEFAULT_VERIFY_SSL)
 
-            await self.async_set_unique_id(url)
-            self._abort_if_unique_id_mismatch(reason="wrong_account")
+            if url != entry.unique_id:
+                await self.async_set_unique_id(url)
+                self._abort_if_unique_id_configured()
 
             detected, errors = await self._async_probe(url, verify_ssl)
             if not errors:
@@ -405,13 +415,10 @@ class WGEasyConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     @staticmethod
     @callback
     def async_get_options_flow(config_entry):
-        return WGEasyOptionsFlow(config_entry)
+        return WGEasyOptionsFlow()
 
 
-class WGEasyOptionsFlow(config_entries.OptionsFlow):
-    def __init__(self, config_entry):
-        self._config_entry = config_entry
-
+class WGEasyOptionsFlow(config_entries.OptionsFlowWithReload):
     async def async_step_init(self, user_input=None):
         if user_input is not None:
             return self.async_create_entry(title="", data=user_input)
@@ -420,13 +427,13 @@ class WGEasyOptionsFlow(config_entries.OptionsFlow):
             {
                 vol.Required(
                     "poll_interval",
-                    default=self._config_entry.options.get(
+                    default=self.config_entry.options.get(
                         "poll_interval", DEFAULT_POLL_INTERVAL
                     ),
                 ): vol.All(vol.Coerce(int), vol.Range(min=5)),
                 vol.Required(
                     "online_timeout_seconds",
-                    default=self._config_entry.options.get(
+                    default=self.config_entry.options.get(
                         "online_timeout_seconds", DEFAULT_ONLINE_TIMEOUT_SECONDS
                     ),
                 ): vol.All(vol.Coerce(int), vol.Range(min=1)),

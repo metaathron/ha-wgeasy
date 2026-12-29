@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
-from typing import Any
 
 from homeassistant.components.binary_sensor import BinarySensorEntity
 from homeassistant.helpers.device_registry import DeviceInfo
@@ -47,7 +46,6 @@ class WGPeerBinarySensor(CoordinatorEntity, BinarySensorEntity):
         self.entity_id = (
             f"binary_sensor.{ENTITY_ID_PREFIX}_{self.client_name_slug}_{sensor_type}"
         )
-        self._last_pushed_state: tuple[Any, bool] | None = None
 
     def _get_client(self):
         return self.coordinator.peer_map.get(self.client_key)
@@ -96,17 +94,6 @@ class WGPeerBinarySensor(CoordinatorEntity, BinarySensorEntity):
             manufacturer="WireGuard",
             model="Peer",
         )
-
-    def async_write_ha_state(self) -> None:
-        """Skip redundant state writes to Home Assistant when nothing changed."""
-        current_state = (self.is_on, self.available)
-        if (
-            self._last_pushed_state is not None
-            and current_state == self._last_pushed_state
-        ):
-            return
-        self._last_pushed_state = current_state
-        super().async_write_ha_state()
 
 
 def create_peer_binary_entities(coordinator, client, entry):

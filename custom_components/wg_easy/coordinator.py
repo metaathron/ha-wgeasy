@@ -7,11 +7,16 @@ from typing import Any
 
 from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
 from homeassistant.helpers import device_registry as dr
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
-from .api import WGEasyApiError, WGEasyAuthError, WGEasyV14Client, WGEasyV15Client
+from .api import (
+    WGEasyApiError,
+    WGEasyAuthError,
+    WGEasyV14Client,
+    WGEasyV15Client,
+    async_create_session,
+)
 from .const import API_VERSION_V14, DEFAULT_POLL_INTERVAL, DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
@@ -41,7 +46,7 @@ class WGEasyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.url = url
         self.api_version = api_version
         self.config_entry_id = config_entry_id
-        self.session = async_get_clientsession(hass)
+        self.session = async_create_session(hass)
 
         self._client: WGEasyV14Client | WGEasyV15Client
         if api_version == API_VERSION_V14:
@@ -59,8 +64,6 @@ class WGEasyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._known_client_keys: set[str] = set()
         self.peer_map: dict[str, dict[str, Any]] = {}
         self._previous_counters: dict[str, tuple[datetime, int, int]] = {}
-        self._last_raw_response: bytes | None = None
-        self._last_normalized_data: dict[str, Any] | None = None
 
     @property
     def supports_toggle(self) -> bool:
@@ -101,21 +104,6 @@ class WGEasyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         except WGEasyApiError as err:
             raise UpdateFailed(str(err)) from err
 
-        if (
-            raw_body == self._last_raw_response
-            and self._last_normalized_data is not None
-        ):
-            # The server returned byte-for-byte the same payload as last poll.
-            # Skip the JSON decode + per-peer normalization pass entirely, but
-            # keep the rate-limiting bookkeeping fresh so that a later real
-            # change doesn't produce an artificially inflated transfer rate.
-            now = dt_util.utcnow()
-            self._previous_counters = {
-                client_key: (now, rx, tx)
-                for client_key, (_, rx, tx) in self._previous_counters.items()
-            }
-            return self._last_normalized_data
-
         try:
             payload = json.loads(raw_body)
         except ValueError as err:
@@ -124,9 +112,6 @@ class WGEasyCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         data = self._normalize_payload(payload)
         self.peer_map = {client["publicKey"]: client for client in data["clients"]}
         self._remove_stale_devices(set(self.peer_map))
-
-        self._last_raw_response = raw_body
-        self._last_normalized_data = data
         return data
 
     def _normalize_payload(self, payload: Any) -> dict[str, Any]:

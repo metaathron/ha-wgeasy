@@ -7,8 +7,27 @@ from urllib.parse import quote
 
 import aiohttp
 from aiohttp import ClientError, ClientSession
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.aiohttp_client import async_create_clientsession
 
 _LOGGER = logging.getLogger(__name__)
+
+REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=30)
+
+
+@callback
+def async_create_session(hass: HomeAssistant) -> ClientSession:
+    """Return a session that keeps no cookies.
+
+    Home Assistant's shared session stores the cookies of every server and
+    sends them to anything on the same hostname, whatever the port. The login
+    of wg-easy v14 is a cookie, so it would leak to other services and two
+    servers on one hostname would overwrite each other's login. The v14 client
+    passes its cookie along with each request instead.
+    """
+    return async_create_clientsession(
+        hass, cookie_jar=aiohttp.DummyCookieJar(), timeout=REQUEST_TIMEOUT
+    )
 
 
 class WGEasyApiError(Exception):
@@ -126,7 +145,7 @@ class WGEasyV15Client:
                     body = await response.text()
                     raise WGEasyApiError(f"HTTP {response.status}: {body[:200]}")
                 return await response.read()
-        except ClientError as err:
+        except (ClientError, TimeoutError) as err:
             raise WGEasyApiError(f"Request failed: {err}") from err
 
     @property
@@ -138,10 +157,8 @@ class WGEasyV15Client:
 
         v15 accepts ``Authorization: Basic base64(user:password)`` on every
         ``/api/...`` route (src/server/utils/session.ts), so no login/session
-        cookie is needed. It is stateless, and a throwaway cookie-less session
-        is used so nothing leaks into (or out of) Home Assistant's shared
-        session. Not available for accounts with 2FA enabled, or when the
-        server runs with DISABLE_PASSWORD_AUTH.
+        cookie is needed. Not available for accounts with 2FA enabled, or when
+        the server runs with DISABLE_PASSWORD_AUTH.
         """
         if not self.has_admin:
             raise WGEasyApiError("No admin credentials configured for the v15 API")
@@ -152,17 +169,12 @@ class WGEasyV15Client:
             "Accept": "application/json",
         }
         try:
-            async with (
-                aiohttp.ClientSession(
-                    cookie_jar=aiohttp.DummyCookieJar()
-                ) as admin_session,
-                admin_session.request(
-                    method,
-                    f"{self._base_url}{path}",
-                    headers=headers,
-                    ssl=self._verify_ssl,
-                ) as response,
-            ):
+            async with self._session.request(
+                method,
+                f"{self._base_url}{path}",
+                headers=headers,
+                ssl=self._verify_ssl,
+            ) as response:
                 if response.status == 401:
                     raise WGEasyAuthError(
                         "Admin credentials rejected (wrong username/password, "
@@ -273,7 +285,7 @@ class WGEasyV14Client:
                         "Login succeeded but no session cookie was returned"
                     )
                 self._session_cookie = cookie.value
-        except ClientError as err:
+        except (ClientError, TimeoutError) as err:
             raise WGEasyApiError(f"Login request failed: {err}") from err
 
     async def async_fetch_raw(self) -> bytes:
@@ -299,7 +311,7 @@ class WGEasyV14Client:
                         body = await response.text()
                         raise WGEasyApiError(f"HTTP {response.status}: {body[:200]}")
                     return await response.read()
-            except ClientError as err:
+            except (ClientError, TimeoutError) as err:
                 raise WGEasyApiError(f"Request failed: {err}") from err
         raise AssertionError("unreachable")
 
@@ -327,7 +339,7 @@ class WGEasyV14Client:
                             f"HTTP {response.status}: {await _error_message(response)}"
                         )
                     return
-            except ClientError as err:
+            except (ClientError, TimeoutError) as err:
                 raise WGEasyApiError(f"Request failed: {err}") from err
 
 
@@ -374,19 +386,13 @@ async def async_probe_wg_easy_version(
     DNS, refused, timeout, TLS error) raises the plain WGEasyApiError
     instead, so the two cases can get distinct, more useful error messages.
 
-    Deliberately does NOT use Home Assistant's shared client session
-    (``session`` is accepted for API-compatibility with callers but
-    unused). wg-easy's web UI sets cookies (theme, i18n_redirected, ...)
-    on every response, and HA's shared session is process-wide - if
-    another wg_easy config entry is already polling this same host with a
-    valid Bearer token, its cookies end up in that shared jar too. Using
-    a throwaway session with an empty cookie jar makes this probe behave
-    like a fresh client every time, regardless of what else is talking to
-    the same host.
+    ``session`` must not keep cookies (see ``async_create_session``): wg-easy's
+    web UI sets some on every response, and the probe has to look like a fresh
+    client every time.
 
     The ``/metrics/json`` request also sends a deliberately-bogus
     ``Authorization: Bearer`` header (plus ``Accept: application/json``).
-    Even with a clean cookie jar, a request with *no* Authorization header
+    Even without cookies, a request with *no* Authorization header
     at all can still get routed through wg-easy's browser/session-login
     logic on some deployments (reverse proxies and the app's own auth
     middleware may treat "no credentials presented" as "anonymous browser
@@ -404,50 +410,45 @@ async def async_probe_wg_easy_version(
     base_url = _strip_known_endpoint_suffix(url)
     _LOGGER.debug("wg-easy probe: input url=%r -> base_url=%r", url, base_url)
 
-    async with aiohttp.ClientSession(
-        cookie_jar=aiohttp.DummyCookieJar()
-    ) as probe_session:
-        try:
-            async with probe_session.get(
-                f"{base_url}/api/release", ssl=verify_ssl
-            ) as response:
-                _LOGGER.debug(
-                    "wg-easy probe: GET %s -> final_url=%s status=%s content-type=%r",
-                    f"{base_url}/api/release",
-                    response.url,
-                    response.status,
-                    response.headers.get("Content-Type"),
-                )
-                if response.status == 200:
-                    try:
-                        body = await response.json(content_type=None)
-                    except ValueError:
-                        body = None
-                    if isinstance(body, str) and body.strip():
-                        return API_VERSION_V14
+    try:
+        async with session.get(f"{base_url}/api/release", ssl=verify_ssl) as response:
+            _LOGGER.debug(
+                "wg-easy probe: GET %s -> final_url=%s status=%s content-type=%r",
+                f"{base_url}/api/release",
+                response.url,
+                response.status,
+                response.headers.get("Content-Type"),
+            )
+            if response.status == 200:
+                try:
+                    body = await response.json(content_type=None)
+                except ValueError:
+                    body = None
+                if isinstance(body, str) and body.strip():
+                    return API_VERSION_V14
 
-            async with probe_session.get(
+        async with session.get(
+            f"{base_url}/metrics/json",
+            headers={
+                "Authorization": "Bearer wg-easy-ha-integration-version-probe",
+                "Accept": "application/json",
+            },
+            ssl=verify_ssl,
+        ) as response:
+            looks_json = await _looks_like_json(response)
+            _LOGGER.debug(
+                "wg-easy probe: GET %s -> final_url=%s status=%s "
+                "content-type=%r looks_like_json=%s",
                 f"{base_url}/metrics/json",
-                headers={
-                    "Authorization": "Bearer wg-easy-ha-integration-version-probe",
-                    "Accept": "application/json",
-                },
-                ssl=verify_ssl,
-            ) as response:
-                looks_json = await _looks_like_json(response)
-                _LOGGER.debug(
-                    "wg-easy probe: GET %s -> final_url=%s status=%s "
-                    "content-type=%r looks_like_json=%s",
-                    f"{base_url}/metrics/json",
-                    response.url,
-                    response.status,
-                    response.headers.get("Content-Type"),
-                    looks_json,
-                )
-                if response.status in (200, 401, 403) and looks_json:
-                    return API_VERSION_V15
-        except ClientError as err:
-            raise WGEasyApiError(f"Could not reach {base_url}: {err}") from err
+                response.url,
+                response.status,
+                response.headers.get("Content-Type"),
+                looks_json,
+            )
+            if response.status in (200, 401, 403) and looks_json:
+                return API_VERSION_V15
+    except (ClientError, TimeoutError) as err:
+        raise WGEasyApiError(f"Could not reach {base_url}: {err}") from err
 
     raise WGEasyNotDetectedError(
         f"{base_url} does not look like a wg-easy server (neither the v14 "

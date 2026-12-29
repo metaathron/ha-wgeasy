@@ -25,3 +25,10 @@ CONF_V15_ADMIN_PASSWORD = "v15_admin_password"
 
 SERVER_DEVICE_ID = "wireguard_server"
 ENTITY_ID_PREFIX = "wg"
+
+SUMMARY_SENSORS = ("configured", "enabled", "connected")
+
+
+def summary_unique_id(entry_id: str, kind: str) -> str:
+    """Return the unique ID of a summary sensor, different for every server."""
+    return f"{entry_id}_server_{kind}"

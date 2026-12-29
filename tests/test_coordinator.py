@@ -103,14 +103,12 @@ class _FakeClient:
         return self.result
 
 
-async def test_update_data_success_and_cache(hass):
+async def test_update_data_success(hass):
     coord = _coordinator(hass)
     body = json.dumps({"clients": [{"publicKey": "K"}]}).encode()
     coord._client = _FakeClient(body)
     first = await coord._async_update_data()
-    second = await coord._async_update_data()
     assert first["clients"][0]["publicKey"] == "K"
-    assert second is first  # identical payload -> cached object
 
 
 @pytest.mark.parametrize(
